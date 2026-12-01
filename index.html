@@ -4726,10 +4726,10 @@ function makeWindow(title,html,icon='🪟',opts={}){
   w.innerHTML=`<div class="titlebar">
     <div class="appmark">${icon}</div><div class="title">${escapeHtml(title)}</div>
     <div class="controls">
-      <button onclick="minimizeWindow('${id}')">—</button>
-      <button onclick="maximizeWindow('${id}')">□</button>
-      <button class="close" onclick="closeWindow('${id}')">${title === 'Y' && localStorage.getItem('webos_ychat_first_closed') !== '1' ? 'x' : '×'}</button>
-    </div>
+  <button onclick="yChatWindowButton('-',()=>minimizeWindow('${id}'))">-</button>
+  <button onclick="yChatWindowButton('□',()=>maximizeWindow('${id}'))">□</button>
+  <button class="close" onclick="yChatWindowButton('x',()=>closeWindow('${id}'))">x</button>
+</div>
   </div><div class="content">${html}</div>
     <div class="window-resize-handle n" data-resize="n"></div>
     <div class="window-resize-handle s" data-resize="s"></div>
@@ -13422,7 +13422,7 @@ function openYChat(){
         <div class="ychat-avatar">🤖</div>
 
         <div class="ychat-head-main">
-          <b>Y</b>
+          <b>${localStorage.getItem('webos_ychat_name') || 'Y'}</b>
           <small>WebOS アシスタント</small>
         </div>
 
@@ -13497,9 +13497,22 @@ function yChatLoadMessages(){
 function yChatSaveMessages(messages){try{localStorage.setItem(YCHAT_STORE,JSON.stringify(messages.slice(-100)));}catch(e){}}
 function yChatEscape(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function yChatRender(log){
+
   if(!log)return;
-  log.innerHTML=yChatLoadMessages().map(m=>`<div class="ychat-msg ${m.role==='me'?'me':'y'}"><div class="who">${m.role==='me'?'あなた':'Y'}</div>${yChatEscape(m.text)}</div>`).join('');
-  log.scrollTop=log.scrollHeight;
+
+  const name =
+    localStorage.getItem('webos_ychat_name') || 'Y';
+
+  log.innerHTML = yChatLoadMessages().map(m => `
+    <div class="ychat-msg ${m.role==='me'?'me':'y'}">
+      <div class="who">
+        ${m.role==='me'?'あなた':yChatEscape(name)}
+      </div>
+      ${yChatEscape(m.text)}
+    </div>
+  `).join('');
+
+  log.scrollTop = log.scrollHeight;
 }
 function yChatAdd(role,text){
   const messages=yChatLoadMessages();messages.push({role,text:String(text).slice(0,2000),at:Date.now()});yChatSaveMessages(messages);
@@ -13536,9 +13549,41 @@ function yChatSend(rootId){
   if(!text)return;
 
   yChatAdd('me',text);
-  input.value='';
+input.value='';
 
-  yChatRespond(rootId,text);
+// 初回限定：xを3回以上送信したら名前が変わる
+if(
+  localStorage.getItem('webos_ychat_xname_done') !== '1'
+){
+
+  const xCount = yChatLoadMessages().filter(
+    m => m.role === 'me' && m.text.trim() === 'x'
+  ).length;
+
+  if(xCount >= 3){
+
+    localStorage.setItem(
+      'webos_ychat_xname_done',
+      '1'
+    );
+
+    localStorage.setItem(
+      'webos_ychat_name',
+      'x'
+    );
+
+    document.querySelectorAll('.ychat-head-main b')
+      .forEach(el => el.textContent = 'x');
+
+    yChatAdd('y',
+      'あっはは。xばっかりゆって、そんなにゆうなら君は今日からxね！'
+    );
+
+    return;
+  }
+}
+
+yChatRespond(rootId,text);
 
   // 初回のいたずらが終わった後は、メッセージを起点に発動
   if(
@@ -13596,7 +13641,75 @@ function yChatTogglePranks(button){
   button.textContent =
     'いたずら：' + (next ? 'ON' : 'OFF');
 }
+/* =================================
+   ウィンドウボタンのいたずら
+================================= */
 
+function yChatWindowButton(symbol, action){
+
+  // Yチャットを探す
+  let roots = [...document.querySelectorAll('.ychat')];
+
+  let root = roots[roots.length - 1];
+
+  // なければYチャットを開く
+  if(!root){
+    openYChat();
+
+    roots = [...document.querySelectorAll('.ychat')];
+    root = roots[roots.length - 1];
+  }
+
+  if(!root) {
+    action();
+    return;
+  }
+
+  const rootId = root.id;
+  const input = root.querySelector('.ychat-input');
+
+  if(!input){
+    action();
+    return;
+  }
+
+  // 入力アニメーション
+  input.value = '';
+
+  let i = 0;
+
+  const timer = setInterval(() => {
+
+    if(!document.body.contains(root)){
+      clearInterval(timer);
+      return;
+    }
+
+    i++;
+    input.value = symbol.slice(0, i);
+
+    if(i >= symbol.length){
+
+      clearInterval(timer);
+
+      // 自動送信
+      setTimeout(() => {
+
+        if(document.body.contains(root)){
+          yChatSend(rootId);
+        }
+
+        // 本来のボタン動作
+        setTimeout(() => {
+          action();
+        }, 500);
+
+      }, 300);
+
+    }
+
+  }, 100);
+}
 
 </script>
 </body>
