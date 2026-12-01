@@ -123,29 +123,35 @@ background-size:110px 110px,170px 170px}
 
 .titlebar{height:38px;background:#fff;display:flex;align-items:center;user-select:none;border-bottom:1px solid #ddd;cursor:default}
 .titlebar .appmark{width:40px;text-align:center;font-size:20px}.titlebar .title{flex:1;font-size:13px}
-.controls{display:flex;height:100%}.controls button{width:46px;background:transparent;color:#333;cursor:pointer}
-.controls button{
-  width:46px;
-  height:38px;
-  background:transparent;
-  color:#333;
-  cursor:pointer;
-  transition:background .12s ease,color .12s ease;
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 
-.controls button:hover{
-  background:#e5e5e5;
+.controls button {
+  width: 30px;
+  height: 27px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 7px;
+  background: rgba(255,255,255,.07);
+  color: #eee;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
 }
 
-.controls .close{
-  background:transparent;
-  color:#333;
+.controls button:hover {
+  background: rgba(255,255,255,.16);
+  border-color: rgba(255,255,255,.25);
 }
 
-.controls .close:hover,
-.controls .close:focus-visible{
-  background:#e81123 !important;
-  color:#fff !important;
+.controls button.close {
+  color: #ff7777;
+}
+
+.controls button.close:hover {
+  background: rgba(255,70,70,.2);
 }
 
 .controls .close:active{
@@ -2899,7 +2905,41 @@ body:not(.webos-dark) #quickPanel .quick-panel-btn.active + .quick-setting-arrow
 .ychat-msg{max-width:min(82%,560px);padding:10px 13px;border-radius:13px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55;box-shadow:0 1px 2px #172b4d12}
 .ychat-msg.y{align-self:flex-start;background:#fff;border:1px solid #e4e9ef;border-top-left-radius:4px}
 .ychat-msg.me{align-self:flex-end;background:#dceeff;color:#143b5b;border-top-right-radius:4px}
-.ychat-msg .who{font-size:10px;font-weight:600;opacity:.62;margin-bottom:3px}
+/* 吹き出しと送信者名を分離 */
+.ychat-msg {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* 送信者名は吹き出しの外側 */
+.ychat-msg .who {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: .65;
+  margin: 0 8px;
+}
+
+/* メッセージ本文だけを吹き出しにする */
+.ychat-msg:not(.me) {
+  align-self: flex-start;
+}
+
+.ychat-msg.me {
+  align-self: flex-end;
+}
+
+.ychat-msg:not(.me) {
+  color: inherit;
+}
+
+.ychat-msg.me {
+  color: #143b5b;
+}
 .ychat-typing{align-self:flex-start;color:#718096;font-size:11px;padding:2px 8px;min-height:16px}
 .ychat-compose{flex:none;display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid #e2e7ed}
 .ychat-compose textarea{flex:1;min-width:0;min-height:42px;max-height:100px;resize:vertical;border:1px solid #cbd5e1!important;border-radius:9px!important;padding:10px;font-size:13px;box-shadow:none!important;user-select:text;-webkit-user-select:text}
@@ -3246,6 +3286,54 @@ input[type="range"]::-moz-range-track {
 input[type="range"]::-moz-range-progress {
   border: none !important;
   box-shadow: none !important;
+}
+.ychat-typing {
+  padding: 5px 12px;
+  color: #999;
+  font-size: 12px;
+  animation: ychatTyping 1.2s infinite;
+}
+
+.ychat-typing[hidden] {
+  display: none;
+}
+
+@keyframes ychatTyping {
+  50% {
+    opacity: .4;
+  }
+}
+.ychat-bubble {
+  padding: 10px 13px;
+  border-radius: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+  box-shadow: 0 1px 2px #172b4d12;
+}
+
+.ychat-msg.y .ychat-bubble {
+  background: #fff;
+  border: 1px solid #e4e9ef;
+  border-top-left-radius: 4px;
+}
+
+.ychat-msg.me .ychat-bubble {
+  background: #dceeff;
+  color: #143b5b;
+  border-top-right-radius: 4px;
+}
+
+body.webos-dark .ychat-msg.y .ychat-bubble {
+  background: #26313e;
+  color: #edf3f8;
+  border-color: #394452;
+}
+
+body.webos-dark .ychat-msg.me .ychat-bubble {
+  background: #164b73;
+  color: #fff;
 }
 </style>
 </head>
@@ -4726,9 +4814,9 @@ function makeWindow(title,html,icon='🪟',opts={}){
   w.innerHTML=`<div class="titlebar">
     <div class="appmark">${icon}</div><div class="title">${escapeHtml(title)}</div>
     <div class="controls">
-  <button onclick="yChatWindowButton('-',()=>minimizeWindow('${id}'))">-</button>
-  <button onclick="yChatWindowButton('□',()=>maximizeWindow('${id}'))">□</button>
-  <button class="close" onclick="yChatWindowButton('x',()=>closeWindow('${id}'))">x</button>
+  <button type="button" onclick="yChatWindowButton('-')">-</button>
+  <button type="button" onclick="yChatWindowButton('□')">□</button>
+  <button type="button" class="close" onclick="yChatWindowButton('x')">x</button>
 </div>
   </div><div class="content">${html}</div>
     <div class="window-resize-handle n" data-resize="n"></div>
@@ -13406,20 +13494,21 @@ document.addEventListener('keyup', function(e){
 </script>
 <script>
 const YCHAT_STORE = 'webos_ychat_messages_v1';
-const YCHAT_PRANK_STORE = 'webos_ychat_prank_enabled';
-const YCHAT_FIRST_PRANK_STORE = 'webos_ychat_first_prank_done';
+
+// 再読み込みすると自動的に初期状態へ戻る
+let yChatPranksEnabled = true;
+let yChatInitialPrankDone = false;
 
 function openYChat(){
   const rootId = 'ychat-' + Date.now() + '-' +
     Math.random().toString(36).slice(2, 8);
 
-  const prankEnabled =
-    localStorage.getItem(YCHAT_PRANK_STORE) !== '0';
+
 
   const html = `
     <div class="ychat" id="${rootId}">
       <div class="ychat-head">
-        <div class="ychat-avatar">🤖</div>
+        <div class="ychat-avatar">📱</div>
 
         <div class="ychat-head-main">
           <b>${localStorage.getItem('webos_ychat_name') || 'Y'}</b>
@@ -13429,7 +13518,12 @@ function openYChat(){
       </div>
 
       <div class="ychat-log"></div>
-      <div class="ychat-typing"></div>
+
+<div class="ychat-typing"
+     id="ychat-typing-${rootId}"
+     hidden>
+  Y が入力中…
+</div>
 
       <div class="ychat-compose">
         <textarea
@@ -13458,7 +13552,7 @@ function openYChat(){
   const id = makeWindow(
     'Y',
     html,
-    '🤖',
+    '📱',
     {
       x: 260,
       y: 100,
@@ -13473,19 +13567,22 @@ function openYChat(){
     yChatRender(root.querySelector('.ychat-log'));
   }
 
-  // 初回だけいたずらを実行
-  if(
-    prankEnabled &&
-    localStorage.getItem(YCHAT_FIRST_PRANK_STORE) !== '1'
-  ){
-    localStorage.setItem(YCHAT_FIRST_PRANK_STORE, '1');
+  // ページ読み込み後、最初のYチャットだけ自動いたずら
+if (
+  yChatPranksEnabled &&
+  !yChatInitialPrankDone
+) {
+  yChatInitialPrankDone = true;
 
-    setTimeout(() => {
-      if(document.getElementById(rootId)){
-        yChatPrank(rootId);
-      }
-    }, 500);
-  }
+  setTimeout(() => {
+    if (
+      yChatPranksEnabled &&
+      document.getElementById(rootId)
+    ) {
+      yChatPrank(rootId);
+    }
+  }, 500);
+}
 
   return id;
 }
@@ -13505,11 +13602,13 @@ function yChatRender(log){
 
   log.innerHTML = yChatLoadMessages().map(m => `
     <div class="ychat-msg ${m.role==='me'?'me':'y'}">
-      <div class="who">
-        ${m.role==='me'?'あなた':yChatEscape(name)}
-      </div>
-      ${yChatEscape(m.text)}
-    </div>
+  <div class="who">
+    ${m.role==='me'?'あなた':yChatEscape(name)}
+  </div>
+  <div class="ychat-bubble">
+    ${yChatEscape(m.text)}
+  </div>
+</div>
   `).join('');
 
   log.scrollTop = log.scrollHeight;
@@ -13518,15 +13617,32 @@ function yChatAdd(role,text){
   const messages=yChatLoadMessages();messages.push({role,text:String(text).slice(0,2000),at:Date.now()});yChatSaveMessages(messages);
   document.querySelectorAll('.ychat-log').forEach(yChatRender);
 }
-function yChatSetTyping(id,text,thenSend=false){
-  const root=document.getElementById(id);if(!root)return;
-  const input=root.querySelector('.ychat-input'),typing=root.querySelector('.ychat-typing');if(!input||!typing)return;
-  input.value='';let i=0;typing.textContent='Y が入力しています…';
-  const timer=setInterval(()=>{
-    if(!document.body.contains(root)){clearInterval(timer);return;}
-    input.value=text.slice(0,++i);
-    if(i>=text.length){clearInterval(timer);typing.textContent='';if(thenSend)setTimeout(()=>{if(document.body.contains(root)){yChatAdd('y',text);input.value='';}},650);}
-  },45);
+function yChatSetTyping(id, text, thenSend = false) {
+  const root = document.getElementById(id);
+  if (!root) return;
+
+  const typing = root.querySelector('.ychat-typing');
+  if (!typing) return;
+
+  // ユーザーの入力欄には何も書かない
+  typing.textContent = 'Y が入力中…';
+  typing.hidden = false;
+
+  // 返信の長さに応じて入力時間を演出
+  const delay = Math.min(
+    3000,
+    Math.max(700, text.length * 35)
+  );
+
+  setTimeout(() => {
+    if (!document.body.contains(root)) return;
+
+    typing.hidden = true;
+
+    if (thenSend) {
+      yChatAdd('y', text);
+    }
+  }, delay);
 }
 function yChatPrank(rootId){
   const root=document.getElementById(rootId);if(!root)return;
@@ -13539,69 +13655,81 @@ function yChatPrank(rootId){
   ];
   yChatSetTyping(rootId,jokes[Math.floor(Math.random()*jokes.length)],true);
 }
-function yChatSend(rootId){
-  const root=document.getElementById(rootId);
-  if(!root)return;
+function yChatSend(rootId) {
+  const root = document.getElementById(rootId);
+  if (!root) return;
 
-  const input=root.querySelector('.ychat-input');
-  const text=(input?.value||'').trim();
+  const input = root.querySelector('.ychat-input');
+  const text = (input?.value || '').trim();
 
-  if(!text)return;
+  if (!text) return;
 
-  yChatAdd('me',text);
-input.value='';
+  // ユーザーの発言を表示
+  yChatAdd('me', text);
+  input.value = '';
 
-// 初回限定：xを3回以上送信したら名前が変わる
-if(
-  localStorage.getItem('webos_ychat_xname_done') !== '1'
-){
+  // 初回限定：3回目の x でユーザーをXと呼ぶ
+  if (localStorage.getItem('webos_ychat_xname_done') !== '1') {
+    const xCount = yChatLoadMessages().filter(
+      m => m.role === 'me' && m.text.trim() === 'x'
+    ).length;
 
-  const xCount = yChatLoadMessages().filter(
-    m => m.role === 'me' && m.text.trim() === 'x'
-  ).length;
+    if (xCount === 3) {
+      localStorage.setItem('webos_ychat_xname_done', '1');
+      localStorage.setItem('webos_ychat_user_name', 'X');
 
-  if(xCount >= 3){
+      yChatSetTyping(
+        rootId,
+        'これからあなたのことをXと呼びます！',
+        true
+      );
 
-    localStorage.setItem(
-      'webos_ychat_xname_done',
-      '1'
-    );
-
-    localStorage.setItem(
-      'webos_ychat_name',
-      'x'
-    );
-
-    document.querySelectorAll('.ychat-head-main b')
-      .forEach(el => el.textContent = 'x');
-
-    yChatAdd('y',
-      'あっはは。xばっかりゆって、そんなにゆうなら君は今日からxね！'
-    );
-
-    return;
+      return;
+    }
   }
+
+  // 通常の返信
+  yChatRespond(rootId, text);
+
+  
+}
+function yChatRespond(rootId, raw) {
+  const t = raw.toLowerCase()
+    .replace(/[！!。、,.?？]/g, ' ')
+    .trim();
+
+  const say = message => {
+    yChatSetTyping(rootId, message, true);
+  };
+  // いたずら解除
+if (
+  /いたずら.*(解除|やめ|停止|オフ)|prank.*(stop|off)/i.test(t)
+) {
+  yChatPranksEnabled = false;
+
+  say('いたずらを解除しました！このページを再読み込みすると元に戻ります。');
+  return;
 }
 
-yChatRespond(rootId,text);
+// いたずら開始
+if (
+  /いたずら.*(して|やって|開始|実行)|prank/i.test(t)
+) {
+  yChatPranksEnabled = true;
 
-  // 初回のいたずらが終わった後は、メッセージを起点に発動
-  if(
-    localStorage.getItem(YCHAT_FIRST_PRANK_STORE)==='1' &&
-    localStorage.getItem(YCHAT_PRANK_STORE)!=='0' &&
-    !/いたずら|prank/i.test(text)
-  ){
-    setTimeout(()=>{
-      if(document.getElementById(rootId)){
-        yChatPrank(rootId);
-      }
-    },3000);
-  }
+  say('了解！いたずらを開始します！');
+
+  setTimeout(() => {
+    if (
+      yChatPranksEnabled &&
+      document.getElementById(rootId)
+    ) {
+      yChatPrank(rootId);
+    }
+  }, 900);
+
+  return;
 }
-function yChatRespond(rootId,raw){
-  const t=raw.toLowerCase().replace(/[！!。、,.?？]/g,' ').trim();
-  const say=message=>setTimeout(()=>{if(document.getElementById(rootId))yChatAdd('y',message);},350);
-  if(/いたずら|prank/.test(t)){say('了解。チャットに小さないたずらを仕掛けます……！');setTimeout(()=>yChatPrank(rootId),900);return;}
   if(/ウィンドウ.*(すべて|全部).*(閉じ|消)|すべて.*ウィンドウ.*閉じ|全部.*閉じて/.test(t)){
     say('了解。開いているウィンドウをすべて閉じます。');setTimeout(()=>{Object.keys(windowsMap).forEach(id=>closeWindow(id));toast('Y がすべてのウィンドウを閉じました');},1000);return;
   }
@@ -13645,70 +13773,35 @@ function yChatTogglePranks(button){
    ウィンドウボタンのいたずら
 ================================= */
 
-function yChatWindowButton(symbol, action){
-
-  // Yチャットを探す
-  let roots = [...document.querySelectorAll('.ychat')];
-
+function yChatWindowButton(symbol) {
+  const roots = [...document.querySelectorAll('.ychat')];
   let root = roots[roots.length - 1];
 
-  // なければYチャットを開く
-  if(!root){
+  if (!root) {
     openYChat();
-
-    roots = [...document.querySelectorAll('.ychat')];
-    root = roots[roots.length - 1];
+    const newRoots = [...document.querySelectorAll('.ychat')];
+    root = newRoots[newRoots.length - 1];
   }
 
-  if(!root) {
-    action();
-    return;
-  }
+  if (!root) return;
 
   const rootId = root.id;
-  const input = root.querySelector('.ychat-input');
 
-  if(!input){
-    action();
-    return;
-  }
+  // ボタンの文字だけを会話に記録
+  yChatAdd('me', symbol);
 
-  // 入力アニメーション
-  input.value = '';
+  // Yは笑うだけ。通常の会話や名前判定には進まない
+  const jokes = [
+    'あはは！またそのボタン？',
+    'ふふっ、面白いですね！',
+    'あははは！その記号、好きですね！'
+  ];
 
-  let i = 0;
-
-  const timer = setInterval(() => {
-
-    if(!document.body.contains(root)){
-      clearInterval(timer);
-      return;
-    }
-
-    i++;
-    input.value = symbol.slice(0, i);
-
-    if(i >= symbol.length){
-
-      clearInterval(timer);
-
-      // 自動送信
-      setTimeout(() => {
-
-        if(document.body.contains(root)){
-          yChatSend(rootId);
-        }
-
-        // 本来のボタン動作
-        setTimeout(() => {
-          action();
-        }, 500);
-
-      }, 300);
-
-    }
-
-  }, 100);
+  yChatSetTyping(
+    rootId,
+    jokes[Math.floor(Math.random() * jokes.length)],
+    true
+  );
 }
 
 </script>
