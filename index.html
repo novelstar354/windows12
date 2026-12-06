@@ -4814,9 +4814,9 @@ function makeWindow(title,html,icon='🪟',opts={}){
   w.innerHTML=`<div class="titlebar">
     <div class="appmark">${icon}</div><div class="title">${escapeHtml(title)}</div>
     <div class="controls">
-  <button type="button" onclick="yChatWindowButton('-')">-</button>
-  <button type="button" onclick="yChatWindowButton('□')">□</button>
-  <button type="button" class="close" onclick="yChatWindowButton('x')">x</button>
+  <button type="button" aria-label="最小化" onclick="yChatHandleTitleButton('${id}',0,'minimize')">-</button>
+  <button type="button" aria-label="最大化" onclick="yChatHandleTitleButton('${id}',1,'maximize')">□</button>
+  <button type="button" class="close" aria-label="閉じる" onclick="yChatHandleTitleButton('${id}',2,'close')">×</button>
 </div>
   </div><div class="content">${html}</div>
     <div class="window-resize-handle n" data-resize="n"></div>
@@ -4834,6 +4834,34 @@ function makeWindow(title,html,icon='🪟',opts={}){
   w.addEventListener('mousedown',()=>focusWindow(id));
   addTask(id,title,icon);
   return id;
+}
+function handleWindowControl(id, action){
+  const win = windowsMap[id];
+  if(!win) return;
+  // Yのいたずら中だけ、Yウィンドウのタイトルバー操作を一時停止
+  if(win.title === 'Y' && yChatPranksEnabled && yChatWindowButtonsLocked) return;
+  if(action === 'close') closeWindow(id);
+  else if(action === 'minimize') minimizeWindow(id);
+  else if(action === 'maximize') maximizeWindow(id);
+}
+function yChatHandleTitleButton(windowId, buttonIndex, action){
+  const win = windowsMap[windowId];
+  if(!win) return;
+
+  if(win.title === 'Y' && yChatPranksEnabled && yChatWindowButtonsLocked){
+    const symbols = ['-', '□', 'x'];
+    const root = win.w.querySelector('.ychat');
+    if(!root) return;
+    const input = root.querySelector('.ychat-input');
+    if(!input) return;
+
+    // いたずら中はボタン操作の代わりに、表示記号を入力して送信する。
+    input.value = symbols[buttonIndex] || symbols[0];
+    yChatSend(root.id);
+    return;
+  }
+
+  handleWindowControl(windowId, action);
 }
 function focusWindow(id){
 
@@ -13495,9 +13523,68 @@ document.addEventListener('keyup', function(e){
 <script>
 const YCHAT_STORE = 'webos_ychat_messages_v1';
 
-// 再読み込みすると自動的に初期状態へ戻る
-let yChatPranksEnabled = true;
-let yChatInitialPrankDone = false;
+// いたずら解除状態は再読み込み後も保持する
+const YCHAT_PRANK_DISABLED_STORE = 'webos_ychat_pranks_disabled';
+let yChatPranksEnabled = localStorage.getItem(YCHAT_PRANK_DISABLED_STORE) !== '1';
+const yChatPrankWasActiveOnReload = localStorage.getItem('webos_ychat_prank_active') === '1';
+localStorage.removeItem('webos_ychat_prank_active');
+let yChatInitialPrankDone = yChatPrankWasActiveOnReload;
+let yChatWindowButtonsLocked = false;
+let yChatScheduledPrankTimer = null;
+let yChatPrankTypingTimer = null;
+
+function yChatSetPrankWindowButtons(rootId, active){
+  const root = rootId ? document.getElementById(rootId) : null;
+  const win = root?.closest('.window');
+  if(!win) return;
+
+  const buttons = win.querySelectorAll('.titlebar .controls button');
+  const prankLabels = ['-', '□', 'x'];
+
+  buttons.forEach((button, index) => {
+    if(!button.dataset.normalText){
+      button.dataset.normalText = button.textContent;
+      button.dataset.normalLabel = button.getAttribute('aria-label') || '';
+    }
+
+    if(active){
+      button.textContent = prankLabels[index] || '★';
+      button.setAttribute('aria-label', 'いたずら中');
+      button.title = 'いたずら中！';
+      button.classList.add('ychat-prank-button');
+    }else{
+      button.textContent = button.dataset.normalText;
+      if(button.dataset.normalLabel){
+        button.setAttribute('aria-label', button.dataset.normalLabel);
+      }else{
+        button.removeAttribute('aria-label');
+      }
+      button.removeAttribute('title');
+      button.classList.remove('ychat-prank-button');
+      delete button.dataset.normalText;
+      delete button.dataset.normalLabel;
+    }
+  });
+}
+
+function yChatRestoreAllPrankWindowButtons(){
+  document.querySelectorAll('.ychat').forEach(root => {
+    yChatSetPrankWindowButtons(root.id, false);
+  });
+}
+
+function yChatDisablePranks(){
+  yChatPranksEnabled = false;
+  localStorage.setItem(YCHAT_PRANK_DISABLED_STORE, '1');
+  clearTimeout(yChatScheduledPrankTimer);
+  yChatScheduledPrankTimer = null;
+  clearTimeout(yChatPrankTypingTimer);
+  yChatPrankTypingTimer = null;
+  yChatWindowButtonsLocked = false;
+  localStorage.removeItem('webos_ychat_prank_active');
+  yChatRestoreAllPrankWindowButtons();
+  document.querySelectorAll('.ychat-typing').forEach(el => { el.hidden = true; });
+}
 
 function openYChat(){
   const rootId = 'ychat-' + Date.now() + '-' +
@@ -13565,22 +13652,22 @@ function openYChat(){
 
   if(root){
     yChatRender(root.querySelector('.ychat-log'));
+    if(yChatWindowButtonsLocked && yChatPranksEnabled){
+      yChatSetPrankWindowButtons(rootId, true);
+    }
   }
 
   // ページ読み込み後、最初のYチャットだけ自動いたずら
 if (
   yChatPranksEnabled &&
+  !yChatWindowButtonsLocked &&
   !yChatInitialPrankDone
 ) {
   yChatInitialPrankDone = true;
 
-  setTimeout(() => {
-    if (
-      yChatPranksEnabled &&
-      document.getElementById(rootId)
-    ) {
-      yChatPrank(rootId);
-    }
+  yChatScheduledPrankTimer = setTimeout(() => {
+    yChatScheduledPrankTimer = null;
+    if (yChatPranksEnabled && document.getElementById(rootId)) yChatPrank(rootId);
   }, 500);
 }
 
@@ -13617,43 +13704,40 @@ function yChatAdd(role,text){
   const messages=yChatLoadMessages();messages.push({role,text:String(text).slice(0,2000),at:Date.now()});yChatSaveMessages(messages);
   document.querySelectorAll('.ychat-log').forEach(yChatRender);
 }
-function yChatSetTyping(id, text, thenSend = false) {
+function yChatSetTyping(id, text, thenSend = false, isPrank = false) {
   const root = document.getElementById(id);
-  if (!root) return;
-
+  if (!root || (isPrank && !yChatPranksEnabled)) return;
   const typing = root.querySelector('.ychat-typing');
   if (!typing) return;
-
-  // ユーザーの入力欄には何も書かない
   typing.textContent = 'Y が入力中…';
   typing.hidden = false;
-
-  // 返信の長さに応じて入力時間を演出
-  const delay = Math.min(
-    3000,
-    Math.max(700, text.length * 35)
-  );
-
-  setTimeout(() => {
+  const delay = Math.min(3000, Math.max(700, text.length * 35));
+  const timer = setTimeout(() => {
+    if (isPrank && !yChatPranksEnabled) return;
     if (!document.body.contains(root)) return;
-
     typing.hidden = true;
-
-    if (thenSend) {
-      yChatAdd('y', text);
+    if (isPrank) {
+      yChatPrankTypingTimer = null;
+      // いたずら状態は解除リクエストがあるまで維持する
     }
+    if (thenSend) yChatAdd('y', text);
   }, delay);
+  if (isPrank) yChatPrankTypingTimer = timer;
 }
 function yChatPrank(rootId){
-  const root=document.getElementById(rootId);if(!root)return;
-  const jokes=[
+  const root = document.getElementById(rootId);
+  if (!root || !yChatPranksEnabled) return;
+  const jokes = [
     '……今、あなたのカーソルの後ろに隠れようとしました。失敗しました。',
     'システム通知：Y は休憩を申請しました。理由：考えすぎ。',
     'ちょっと待って。キーボードの「Y」を押したら僕が増える仕様にしません？',
     '秘密の報告：このチャットで一番働いているのは送信ボタンです。',
     'ウィンドウを閉じないで！……と言うと思った？ いつでも閉じて大丈夫です。'
   ];
-  yChatSetTyping(rootId,jokes[Math.floor(Math.random()*jokes.length)],true);
+  yChatWindowButtonsLocked = true;
+  localStorage.setItem('webos_ychat_prank_active', '1');
+  yChatSetPrankWindowButtons(rootId, true);
+  yChatSetTyping(rootId, jokes[Math.floor(Math.random()*jokes.length)], true, true);
 }
 function yChatSend(rootId) {
   const root = document.getElementById(rootId);
@@ -13702,32 +13786,22 @@ function yChatRespond(rootId, raw) {
     yChatSetTyping(rootId, message, true);
   };
   // いたずら解除
-if (
-  /いたずら.*(解除|やめ|停止|オフ)|prank.*(stop|off)/i.test(t)
-) {
-  yChatPranksEnabled = false;
-
-  say('いたずらを解除しました！このページを再読み込みすると元に戻ります。');
+if (/いたずら.*(解除|やめ|停止|オフ)|解除リクエスト|prank.*(stop|off)/i.test(t)) {
+  yChatDisablePranks();
+  yChatAdd('y', 'いたずらを解除しました！再読み込みしても解除状態は維持されます。');
   return;
 }
 
 // いたずら開始
-if (
-  /いたずら.*(して|やって|開始|実行)|prank/i.test(t)
-) {
+if (/いたずら.*(して|やって|開始|実行)|prank/i.test(t)) {
   yChatPranksEnabled = true;
-
+  localStorage.removeItem(YCHAT_PRANK_DISABLED_STORE);
   say('了解！いたずらを開始します！');
-
-  setTimeout(() => {
-    if (
-      yChatPranksEnabled &&
-      document.getElementById(rootId)
-    ) {
-      yChatPrank(rootId);
-    }
+  clearTimeout(yChatScheduledPrankTimer);
+  yChatScheduledPrankTimer = setTimeout(() => {
+    yChatScheduledPrankTimer = null;
+    if (yChatPranksEnabled && document.getElementById(rootId)) yChatPrank(rootId);
   }, 900);
-
   return;
 }
   if(/ウィンドウ.*(すべて|全部).*(閉じ|消)|すべて.*ウィンドウ.*閉じ|全部.*閉じて/.test(t)){
@@ -13756,52 +13830,29 @@ if (
 }
 
 function yChatTogglePranks(button){
-  const next =
-    localStorage.getItem(YCHAT_PRANK_STORE) === '0';
-
-  localStorage.setItem(
-    YCHAT_PRANK_STORE,
-    next ? '1' : '0'
-  );
-
-  button.classList.toggle('on', next);
-
-  button.textContent =
-    'いたずら：' + (next ? 'ON' : 'OFF');
+  if (yChatPranksEnabled) {
+    yChatDisablePranks();
+  } else {
+    yChatPranksEnabled = true;
+    localStorage.removeItem(YCHAT_PRANK_DISABLED_STORE);
+  }
+  if (button) {
+    button.classList.toggle('on', yChatPranksEnabled);
+    button.textContent = 'いたずら：' + (yChatPranksEnabled ? 'ON' : 'OFF');
+  }
 }
 /* =================================
    ウィンドウボタンのいたずら
 ================================= */
 
-function yChatWindowButton(symbol) {
+function yChatWindowButton(symbol, windowId) {
   const roots = [...document.querySelectorAll('.ychat')];
-  let root = roots[roots.length - 1];
-
-  if (!root) {
-    openYChat();
-    const newRoots = [...document.querySelectorAll('.ychat')];
-    root = newRoots[newRoots.length - 1];
-  }
-
+  const root = windowId ? document.querySelector('#' + CSS.escape(windowId) + ' .ychat') : roots[roots.length - 1];
   if (!root) return;
-
-  const rootId = root.id;
-
-  // ボタンの文字だけを会話に記録
+  if (yChatWindowButtonsLocked && yChatPranksEnabled) return;
+  const jokes = ['あはは！またそのボタン？','ふふっ、面白いですね！','あははは！その記号、好きですね！'];
   yChatAdd('me', symbol);
-
-  // Yは笑うだけ。通常の会話や名前判定には進まない
-  const jokes = [
-    'あはは！またそのボタン？',
-    'ふふっ、面白いですね！',
-    'あははは！その記号、好きですね！'
-  ];
-
-  yChatSetTyping(
-    rootId,
-    jokes[Math.floor(Math.random() * jokes.length)],
-    true
-  );
+  yChatSetTyping(root.id, jokes[Math.floor(Math.random()*jokes.length)], true);
 }
 
 </script>
